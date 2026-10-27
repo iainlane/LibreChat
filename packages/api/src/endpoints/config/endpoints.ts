@@ -22,6 +22,7 @@ import { loadCustomEndpointsConfig as defaultLoadCustomEndpoints } from '~/endpo
 import { ARTIFACT_TOOLS_MARKER, isArtifactToolsConfigured } from '~/exhibit/tools/register';
 import { isCodeEnvironmentSelectionEnabled } from '~/code/protocol';
 import { getAppConfigOptionsFromUser } from '~/app/service';
+import { getCodeDefaultProfile } from '~/code/config';
 import { getResponsesApiRouting } from './responses';
 
 type PartialEndpointEntry = Partial<TConfig> & Record<string, unknown>;
@@ -174,6 +175,7 @@ export function createEndpointsConfigService(deps: EndpointsConfigDeps): {
           ? capabilities
           : capabilities?.filter((name) => name !== ARTIFACT_TOOLS_MARKER),
         statefulCodeSessions: clientStatefulCodeSessions,
+        codeDefaultProfile: getCodeDefaultProfile(),
         maxSubagents,
         fileSharing,
         /** Only the switch reaches the client; the budget/cache fields stay server-side. */
