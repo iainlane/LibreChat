@@ -12,9 +12,9 @@ import {
   toRehypePlugins,
   useRehypeModules,
 } from '~/components/Chat/Messages/Content/rehype';
+import { useAuthContext, useLocalize, useSelectedModel, useSubmitMessage } from '~/hooks';
 import { codeNoExecution } from '~/components/Chat/Messages/Content/MarkdownComponents';
 import { cn, wrapVariable, defaultTextProps, extractVariableInfo } from '~/utils';
-import { useAuthContext, useLocalize, useSubmitMessage } from '~/hooks';
 import { useRecordPromptUsage } from '~/data-provider';
 import { PromptVariableGfm } from '../editor/Markdown';
 
@@ -77,11 +77,12 @@ export default function VariableForm({
 }) {
   const localize = useLocalize();
   const { user } = useAuthContext();
+  const model = useSelectedModel();
 
   const mainText = useMemo(() => {
     const initialText = promptText ?? group.productionPrompt?.prompt ?? '';
-    return replaceSpecialVars({ text: initialText, user });
-  }, [promptText, group.productionPrompt?.prompt, user]);
+    return replaceSpecialVars({ text: initialText, user, model });
+  }, [promptText, group.productionPrompt?.prompt, user, model]);
 
   const { allVariables, uniqueVariables, variableIndexMap } = useMemo(
     () => extractVariableInfo(mainText),

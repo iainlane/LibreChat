@@ -2926,6 +2926,7 @@ export async function initializeAgent(
     const resolvedInstructions = replaceSpecialVars({
       text: agent.instructions,
       user: user ? (user as unknown as TUser) : null,
+      model: agent.model,
       now: getPromptTime(runtime.appConfig, runtime),
       timezone: runtime.requestBody.timezone,
     });
@@ -2937,6 +2938,7 @@ export async function initializeAgent(
       const instructionTemplate = replaceSpecialVars({
         text: agent.instructions,
         user: user ? (user as unknown as TUser) : null,
+        model: agent.model,
         now: new Date(0),
         timezone: 'UTC',
       });

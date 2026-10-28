@@ -6,11 +6,13 @@ import { useChatContext, useChatFormContext, useAddedChatContext } from '~/Provi
 import { useGetLatestMessage } from '~/hooks/Messages/useLatestMessage';
 import { notifyDraftSubmission } from '~/utils/drafts';
 import { useAuthContext } from '~/hooks/AuthContext';
+import useSelectedModel from './useSelectedModel';
 import { composerTextareaId } from '~/common';
 import store from '~/store';
 
 export default function useSubmitMessage() {
   const { user } = useAuthContext();
+  const model = useSelectedModel();
   const methods = useChatFormContext();
   const { conversation: addedConvo } = useAddedChatContext();
   const { ask, index, getMessages, setMessages } = useChatContext();
@@ -77,7 +79,7 @@ export default function useSubmitMessage() {
 
   const submitPrompt = useCallback(
     (text: string) => {
-      const parsedText = replaceSpecialVars({ text, user });
+      const parsedText = replaceSpecialVars({ text, user, model });
       if (autoSendPrompts && submitMessage({ text: parsedText }) !== false) {
         return;
       }
@@ -92,7 +94,7 @@ export default function useSubmitMessage() {
       const newText = currentText.trim().length > 1 ? `\n${parsedText}` : parsedText;
       setActivePrompt(newText);
     },
-    [autoSendPrompts, submitMessage, setActivePrompt, methods, user, index],
+    [autoSendPrompts, submitMessage, setActivePrompt, methods, user, model, index],
   );
 
   return { submitMessage, submitPrompt };

@@ -6,6 +6,7 @@ import {
   parseCompactConvo,
   replaceSpecialVars,
   isLibreChatUserVar,
+  hasPromptInputVariables,
   extractResolvedUserVarValues,
   getEphemeralSender,
   getResponseSender,
@@ -56,6 +57,26 @@ jest.mock('dayjs', () => {
   mockDayjs.extend = jest.fn();
 
   return mockDayjs;
+});
+
+describe('hasPromptInputVariables', () => {
+  const builtIn = [...Object.keys(specialVariables), 'librechat_user_name'];
+
+  test.each(['topic', 'tone:formal|casual', 'constructor', 'current_model:one|two'])(
+    'detects the input variable %s',
+    (variable) => {
+      expect(hasPromptInputVariables(`Hello {{${variable}}}.`)).toBe(true);
+    },
+  );
+
+  test.each([
+    'Be helpful.',
+    'Use {braces} in JSON examples.',
+    ...builtIn.map((variable) => `Hello {{${variable}}}.`),
+    ...builtIn.map((variable) => `Hello {{ ${variable.toUpperCase()} }}.`),
+  ])('finds no input variables in: %s', (prompt) => {
+    expect(hasPromptInputVariables(prompt)).toBe(false);
+  });
 });
 
 describe('replaceSpecialVars', () => {
@@ -150,6 +171,17 @@ describe('replaceSpecialVars', () => {
     expect(result).toBe('Date: 2024-04-29 (Monday), User: Test User');
   });
 
+  test.each(['{{current_model}}', '{{ CURRENT_MODEL }}'])(
+    'replaces the model variable %s',
+    (text) => {
+      expect(replaceSpecialVars({ text, model: 'provider/model-id' })).toBe('provider/model-id');
+    },
+  );
+
+  test('keeps the model placeholder when the model is unknown', () => {
+    expect(replaceSpecialVars({ text: '{{current_model}}' })).toBe('{{current_model}}');
+  });
+
   test('should confirm all specialVariables from config.ts get parsed', () => {
     // Create a text that includes all special variables
     const specialVarsText = Object.keys(specialVariables)
@@ -159,6 +191,7 @@ describe('replaceSpecialVars', () => {
     const result = replaceSpecialVars({
       text: specialVarsText,
       user: mockUser,
+      model: 'test-model',
     });
 
     // Verify none of the original variable placeholders remain in the result

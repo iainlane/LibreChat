@@ -18,9 +18,9 @@ import {
   compactGoogleSchema,
   resolveLocalizedString,
 } from './schemas';
+import { alternateName, specialVariables } from './config';
 import { bedrockInputSchema } from './bedrock';
 import { ContentTypes } from './types/runs';
-import { alternateName } from './config';
 
 dayjs.extend(utc);
 dayjs.extend(timezonePlugin);
@@ -491,7 +491,7 @@ export type SpecialVarsUser = Partial<t.TUser> & {
 const LIBRECHAT_USER_PREFIX = 'librechat_user_';
 const LIBRECHAT_USER_FIELD_SET = new Set<string>(librechatUserFields);
 const SPECIAL_VAR_PATTERN =
-  /{{\s*(current_date|current_datetime|iso_datetime|current_user|librechat_user_[a-z]+)\s*}}/gi;
+  /{{\s*(current_date|current_datetime|iso_datetime|current_user|current_model|librechat_user_[a-z]+)\s*}}/gi;
 const USER_VAR_PATTERN = /{{\s*(current_user|librechat_user_[a-z]+)\s*}}/gi;
 
 /**
@@ -504,6 +504,20 @@ export function isLibreChatUserVar(variable: string): boolean {
     return false;
   }
   return LIBRECHAT_USER_FIELD_SET.has(normalized.slice(LIBRECHAT_USER_PREFIX.length));
+}
+
+/**
+ * Returns true when `prompt` contains a variable that only the user can fill in. Built-in
+ * variables and allowlisted `LIBRECHAT_USER_<FIELD>` placeholders do not count.
+ */
+export function hasPromptInputVariables(prompt: string): boolean {
+  return Array.from(prompt.matchAll(/{{([^{}]+)}}/g)).some(([, variable]) => {
+    const isBuiltIn = Object.prototype.hasOwnProperty.call(
+      specialVariables,
+      variable.trim().toLowerCase(),
+    );
+    return !isBuiltIn && !isLibreChatUserVar(variable);
+  });
 }
 
 function readUserField(user: SpecialVarsUser, field: LibreChatUserField): string | undefined {
@@ -569,11 +583,13 @@ export function extractResolvedUserVarValues({
 export function replaceSpecialVars({
   text,
   user,
+  model,
   now: inputNow,
   timezone,
 }: {
   text: string;
   user?: SpecialVarsUser | null;
+  model?: string | null;
   now?: string | number | Date;
   timezone?: string;
 }) {
@@ -602,6 +618,8 @@ export function replaceSpecialVars({
       }
       case 'iso_datetime':
         return getNow().toISOString();
+      case 'current_model':
+        return model || match;
       default:
         if (!user) {
           return match;

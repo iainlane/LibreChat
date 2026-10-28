@@ -93,7 +93,7 @@ it('does not advertise unsupported Langfuse chat defaults', () => {
   expect(screen.queryByRole('button', { name: 'com_ui_chat_default_set' })).not.toBeInTheDocument();
 });
 
-it.each(['topic', 'current_user', 'current_date', 'iso_datetime', 'current_datetime'])(
+it.each(['topic', 'tone:formal|casual'])(
   'explains why a prompt with the %s variable cannot become a chat default',
   (variable) => {
     setup(false, `Hello {{${variable}}}.`);
@@ -103,8 +103,8 @@ it.each(['topic', 'current_user', 'current_date', 'iso_datetime', 'current_datet
   },
 );
 
-it.each(['Be helpful.', 'Use {braces} in JSON examples.'])(
-  'allows plain text without a variables warning: %s',
+it.each(['Be helpful.', 'You are {{current_model}}. Today is {{current_date}}.'])(
+  'allows text without input variables: %s',
   (promptText) => {
     setup(false, promptText);
     expect(screen.getByRole('button', { name: 'com_ui_chat_default_set' })).toBeEnabled();

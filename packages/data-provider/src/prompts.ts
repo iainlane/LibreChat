@@ -3,10 +3,6 @@ import type { TPromptGroupSource } from './types';
 
 const recordId = z.string().regex(/^[a-f\d]{24}$/);
 
-export function hasChatPromptVariables(prompt: string): boolean {
-  return /\{\{[^}]+\}\}/.test(prompt);
-}
-
 export const promptReferenceSchema = z
   .object({
     groupId: recordId,

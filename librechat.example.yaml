@@ -205,6 +205,7 @@ projects:
 #       name: General assistant
 #       prompt: |
 #         Answer clearly and explain uncertainty when it matters.
+#         You are {{current_model}}. Today is {{current_date}}.
 #   defaultChatPrompt: general-assistant
 
 # File storage configuration

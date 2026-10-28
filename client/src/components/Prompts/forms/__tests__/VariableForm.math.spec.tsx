@@ -9,6 +9,7 @@ jest.mock('~/hooks', () => ({
   useAuthContext: () => ({ user: { id: 'user-1', name: 'Tester' } }),
   useLocalize: () => (key: string) => key,
   useSubmitMessage: () => ({ submitPrompt: mockSubmitPrompt }),
+  useSelectedModel: () => 'test-model',
 }));
 
 jest.mock('~/data-provider', () => ({
@@ -40,6 +41,22 @@ describe('VariableForm preview', () => {
 
     await waitFor(() =>
       expect(mockSubmitPrompt).toHaveBeenCalledWith("Explain $$E=mc^2$$ and $& and $'"),
+    );
+  });
+
+  it('fills in the selected model without asking for it', async () => {
+    render(
+      <VariableForm
+        group={group}
+        promptText="Ask {{current_model}} about {{topic}}"
+        onClose={jest.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'tides' } });
+    fireEvent.submit(screen.getByRole('textbox').closest('form')!);
+
+    await waitFor(() =>
+      expect(mockSubmitPrompt).toHaveBeenCalledWith('Ask test-model about tides'),
     );
   });
 

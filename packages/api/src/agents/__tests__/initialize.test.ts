@@ -2546,7 +2546,7 @@ describe('initializeAgent — stable and dynamic instruction fields', () => {
 
   it('keeps non-temporal special vars in stable instructions', async () => {
     const { agent, req, res, loadTools, db } = createMocks();
-    agent.instructions = 'You are helping {{current_user}}.';
+    agent.instructions = 'You are {{current_model}}, helping {{current_user}}.';
     req.user = { id: 'user-1', name: 'Test User' } as never;
 
     const result = await initializeAgent(
@@ -2555,14 +2555,17 @@ describe('initializeAgent — stable and dynamic instruction fields', () => {
         res,
         agent,
         loadTools,
-        endpointOption: { endpoint: EModelEndpoint.agents },
+        endpointOption: {
+          endpoint: EModelEndpoint.agents,
+          model_parameters: { model: 'different-request-model' },
+        },
         allowedProviders: new Set([Providers.OPENAI]),
         isInitialAgent: true,
       },
       db,
     );
 
-    expect(result.instructions).toBe('You are helping Test User.');
+    expect(result.instructions).toBe('You are test-model, helping Test User.');
     expect(result.additional_instructions).toBeUndefined();
   });
 

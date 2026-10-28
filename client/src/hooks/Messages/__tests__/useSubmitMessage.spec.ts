@@ -14,9 +14,9 @@ jest.mock('recoil', () => ({
   useSetRecoilState: jest.fn(),
 }));
 
-jest.mock('librechat-data-provider', () => ({
-  ...jest.requireActual('librechat-data-provider'),
-  replaceSpecialVars: jest.fn(({ text }) => text),
+jest.mock('../useSelectedModel', () => ({
+  __esModule: true,
+  default: () => 'test-model',
 }));
 
 jest.mock('~/Providers', () => ({
@@ -117,6 +117,12 @@ describe('useSubmitMessage', () => {
       expect(mockSetActivePrompt).toHaveBeenCalledWith('selected prompt');
       expect(reset).not.toHaveBeenCalled();
     }
+  });
+
+  it('fills in the selected model when inserting a prompt', () => {
+    const { result } = renderHook(() => useSubmitMessage());
+    act(() => result.current.submitPrompt('You are {{current_model}}.'));
+    expect(mockSetActivePrompt).toHaveBeenCalledWith('You are test-model.');
   });
 
   it('reads the tail at call time and appends it to root when missing', () => {

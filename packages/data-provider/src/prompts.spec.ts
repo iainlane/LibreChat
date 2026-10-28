@@ -1,4 +1,4 @@
-import { chatInstructionsSchema, chatPromptDefaultSchema, hasChatPromptVariables } from './prompts';
+import { chatInstructionsSchema, chatPromptDefaultSchema } from './prompts';
 import { EModelEndpoint } from './schemas';
 import { configSchema } from './config';
 import { parseConvo } from './parsers';
@@ -68,20 +68,4 @@ describe('ordinary chat instruction persistence', () => {
     });
     expect(parsed?.chatInstructions).toStrictEqual({ mode: 'none' });
   });
-});
-
-describe('chat default prompt variables', () => {
-  it.each(['topic', 'current_user', 'current_date', 'iso_datetime', 'current_datetime'])(
-    'recognises the unresolved %s variable',
-    (variable) => {
-      expect(hasChatPromptVariables(`Hello {{${variable}}}.`)).toBe(true);
-    },
-  );
-
-  it.each(['Be helpful.', 'Use {braces} in JSON examples.'])(
-    'accepts plain text without variables: %s',
-    (prompt) => {
-      expect(hasChatPromptVariables(prompt)).toBe(false);
-    },
-  );
 });

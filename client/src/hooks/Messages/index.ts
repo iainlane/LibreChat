@@ -14,6 +14,7 @@ export {
   useSearchResultsByTurn,
 } from '@librechat/chat/components';
 export { default as useSubmitMessage } from './useSubmitMessage';
+export { default as useSelectedModel } from './useSelectedModel';
 export { default as useMessagesRetention } from './useMessagesRetention';
 export { useLatestMessage, useLatestMessageId } from './useLatestMessage';
 export { default as useCopyToClipboard } from './useCopyToClipboard';
