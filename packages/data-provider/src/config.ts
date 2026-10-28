@@ -45,6 +45,7 @@ import {
 import { skillLearningModes, SKILL_BODY_MAX_LENGTH } from './types/skills';
 import { runGrantResourceBindingSchema } from './types/runGrant';
 import { connectionKinds } from './types/connections';
+import { promptLibrarySchema } from './prompts';
 import { partialWithoutDefaults } from './zod';
 
 export const tenantIdSchema = z
@@ -153,6 +154,7 @@ export const BASE_ONLY_CONFIG_SECTIONS = [
   'sessionHandoff',
   'sessionHandoffReceiptDays',
   'turnstile',
+  'prompts',
 ] as const;
 /** Sections that may be stored in the tenant's base config document but must
  * not be overridden or tombstoned by role, group, or user config documents. */
@@ -298,6 +300,7 @@ export const excludedKeys = new Set([
   'spec',
   'disableParams',
   'chatProjectId',
+  'chatInstructions',
   'lastResponseAt',
   'lastResponseMessageId',
   'lastResponseIsManual',
@@ -6630,6 +6633,7 @@ export const configSchema = z.object({
   langfuse: langfuseConfigSchema.optional(),
   /** Marketplace v2. Tenant base only; `enabled` is set by librechat.yaml alone. */
   marketplace: marketplaceConfigSchema.optional(),
+  prompts: promptLibrarySchema.optional(),
   credentials: credentialsConfigSchema.optional(),
   memory: memorySchema.optional(),
   summarization: summarizationConfigSchema.optional(),
@@ -7622,6 +7626,7 @@ export enum ErrorTypes {
    * Agent selected a stateful Code API workspace scope disabled by the deployment.
    */
   STATEFUL_CODE_ENVIRONMENT_NOT_ALLOWED = 'stateful_code_environment_not_allowed',
+  CHAT_PROMPT_UNAVAILABLE = 'chat_prompt_unavailable',
   /**
    * A conversation's selected attached workspace cannot be used as requested.
    */

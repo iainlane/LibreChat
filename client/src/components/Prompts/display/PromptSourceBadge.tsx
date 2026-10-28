@@ -12,10 +12,12 @@ export default function PromptSourceBadge({
   interactive?: boolean;
 }) {
   const localize = useLocalize();
-  if (source !== 'langfuse') {
+  if (source === 'native') {
     return null;
   }
-  const label = localize('com_ui_prompt_source_langfuse');
+  const label = localize(
+    source === 'config' ? 'com_ui_prompt_source_config' : 'com_ui_prompt_source_langfuse',
+  );
   if (!interactive) {
     return (
       <span role="img" aria-label={label} className="flex shrink-0 items-center">

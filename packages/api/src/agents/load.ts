@@ -12,6 +12,8 @@ import {
   resolveSpecSkillsEnabled,
 } from 'librechat-data-provider';
 import type {
+  ChatInstructions,
+  ChatPromptDefault,
   AgentModelParameters,
   TEphemeralAgent,
   TModelSpec,
@@ -19,6 +21,7 @@ import type {
 } from 'librechat-data-provider';
 import type { AppConfig } from '@librechat/data-schemas';
 import type { MCPClientCapabilityProfile } from '~/mcp/capabilities';
+import type { ChatPromptService } from '~/prompts/defaults';
 import type { PrimaryAgentRequest } from './authorized';
 import type { ParsedServerConfig } from '~/mcp/types';
 import {
@@ -32,12 +35,17 @@ import { resolveMCPClientCapabilityProfile } from '~/mcp/capabilities';
 import { getLookupConcurrency } from '~/utils/concurrency';
 import { takeAuthorizedPrimaryAgent } from './authorized';
 import { getCustomEndpointConfig } from '~/app/config';
+import { getSafeErrorMetadata } from '~/utils/errors';
 import { mapWithConcurrency } from '~/utils/promise';
 
 const { mcp_all, mcp_delimiter } = Constants;
-type ModelParametersWithPromptPrefix = AgentModelParameters & { promptPrefix?: string | null };
+type ModelParametersWithPromptPrefix = AgentModelParameters & {
+  promptPrefix?: string | null;
+  chatInstructions?: ChatInstructions;
+};
 
 export interface LoadAgentDeps {
+  resolveChatInstructions?: ChatPromptService['resolveInstructions'];
   /** Resolves the agent without its `versions` history; `version` carries the count. */
   getAgent: (searchParameter: {
     id: string;
@@ -59,9 +67,11 @@ export interface LoadAgentDeps {
 
 export interface LoadAgentParams {
   req: PrimaryAgentRequest & {
+    user?: { personalization?: { defaultChatPrompt?: ChatPromptDefault } } | null;
     config?: AppConfig;
     body?: {
       promptPrefix?: string;
+      chatInstructions?: ChatInstructions;
       ephemeralAgent?: TEphemeralAgent;
     };
   };
@@ -141,10 +151,21 @@ export async function loadEphemeralAgent(
   }
 
   const requestPromptPrefix = req.body?.promptPrefix;
-  const { promptPrefix: modelPromptPrefix, ...safeModelParameters } =
-    model_parameters as ModelParametersWithPromptPrefix;
-  const instructions =
+  const {
+    promptPrefix: modelPromptPrefix,
+    chatInstructions,
+    ...safeModelParameters
+  } = model_parameters as ModelParametersWithPromptPrefix;
+  const legacyInstructions =
     typeof modelPromptPrefix === 'string' ? modelPromptPrefix : requestPromptPrefix;
+  const instructions = deps.resolveChatInstructions
+    ? await deps.resolveChatInstructions({
+        user: { ...req.user, id: userId },
+        config: req.config,
+        chatInstructions,
+        legacyInstructions,
+      })
+    : legacyInstructions;
 
   // Get endpoint config for modelDisplayLabel fallback
   const appConfig = req.config;
@@ -260,4 +281,22 @@ export async function loadPrimaryAgent(
     return withoutDisabledCopy(agent);
   }
   return loadAgent(params, deps);
+}
+
+async function observeAgentLoad(task: Promise<Agent | null>): Promise<void> {
+  try {
+    await task;
+  } catch (error) {
+    logger.error('[loadAgent] Could not load the requested agent', getSafeErrorMetadata(error));
+  }
+}
+
+/** Observes a rejection before the endpoint options are consumed, and keeps the failure for initialization. */
+export function deferPrimaryAgentLoad(
+  params: LoadAgentParams,
+  deps: LoadAgentDeps,
+): Promise<Agent | null> {
+  const task = loadPrimaryAgent(params, deps);
+  void observeAgentLoad(task);
+  return task;
 }

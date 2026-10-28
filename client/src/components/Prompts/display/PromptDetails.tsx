@@ -16,6 +16,7 @@ import { useLocalize, useAuthContext, usePromptContent } from '~/hooks';
 import LangfusePromptMeta from './LangfusePromptMeta';
 import PromptDetailHeader from './PromptDetailHeader';
 import PromptResolvedBody from './PromptResolvedBody';
+import DefaultActions from '../defaults/Actions';
 import PromptVariables from './PromptVariables';
 import PromptActions from './PromptActions';
 
@@ -119,6 +120,15 @@ const PromptDetails = ({
           <SquareSlash className="text-text-secondary h-4 w-4" aria-hidden="true" />
           <span className="text-text-primary font-mono text-sm">/{group.command}</span>
         </div>
+      )}
+
+      {showActions && (
+        <DefaultActions
+          key={group._id}
+          group={group}
+          promptText={text}
+          disabled={isLoading || hasError}
+        />
       )}
 
       {showActions && (

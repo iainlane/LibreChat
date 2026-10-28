@@ -38,6 +38,7 @@ function errorCopy(): Record<string, string> {
     [ErrorTypes.AGENT_ACCESS]: 'com_error_agent_access',
     [ErrorTypes.AGENT_NOT_FOUND]: 'com_error_agent_not_found',
     [ErrorTypes.MODERATION]: 'com_error_moderation',
+    [ErrorTypes.CHAT_PROMPT_UNAVAILABLE]: 'com_error_chat_prompt_unavailable',
     [ErrorTypes.INVALID_ACTION]: 'com_error_invalid_action_error',
     [ErrorTypes.MODELS_NOT_LOADED]: 'com_error_models_not_loaded',
     [ErrorTypes.GOOGLE_TOOL_CONFLICT]: 'com_error_google_tool_conflict',

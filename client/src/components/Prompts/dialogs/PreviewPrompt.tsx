@@ -4,7 +4,7 @@ import type {
   PromptSelection,
   TResolvedPromptResponse,
 } from 'librechat-data-provider';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import PromptDetails from '../display/PromptDetails';
 import { useLocalize } from '~/hooks';
 
@@ -14,6 +14,7 @@ const PreviewPrompt = ({
   open,
   onOpenChange,
   onCloseAutoFocus,
+  triggerRef,
   selection,
   showActions,
   substituteVariables,
@@ -28,6 +29,7 @@ const PreviewPrompt = ({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCloseAutoFocus?: () => void;
+  triggerRef?: RefObject<HTMLButtonElement | null>;
   /** The revision to show. Defaults to Production. */
   selection?: PromptSelection;
   showActions?: boolean;
@@ -38,7 +40,7 @@ const PreviewPrompt = ({
 }) => {
   const localize = useLocalize();
   return (
-    <OGDialog open={open} onOpenChange={onOpenChange}>
+    <OGDialog open={open} onOpenChange={onOpenChange} triggerRef={triggerRef}>
       <OGDialogContent
         className="w-11/12 max-w-5xl overflow-hidden"
         onCloseAutoFocus={onCloseAutoFocus}

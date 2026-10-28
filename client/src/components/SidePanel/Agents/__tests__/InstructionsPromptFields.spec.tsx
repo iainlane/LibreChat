@@ -338,6 +338,15 @@ describe('InstructionsPromptFields', () => {
     });
   });
 
+  it('hides configuration-managed groups, which an agent cannot link to', () => {
+    mockLangfuseEnabled = true;
+    mockGroupsQuery.data = [group(), group({ _id: 'group2', source: 'config' })];
+    render(<Harness />);
+    expect(
+      screen.getAllByTestId(/^item-icon-/).map((icon) => icon.getAttribute('data-testid')),
+    ).toEqual(['item-icon-group1']);
+  });
+
   it('shows a cloud badge icon for a Langfuse group and none for a native group', () => {
     mockLangfuseEnabled = true;
     mockGroupsQuery.data = [group(), group({ _id: 'group2', source: 'langfuse' })];

@@ -16,6 +16,8 @@ import {
 import type { TPreset } from 'librechat-data-provider';
 import { useGetEndpointsQuery, useGetStartupConfig } from '~/data-provider';
 import { useModelReasoning } from '~/hooks/Endpoint/useModelReasoning';
+import Instructions from '~/components/Prompts/defaults/Instructions';
+import Preferences from '~/components/Prompts/defaults/Preferences';
 import { useWorkspace } from '~/components/Workspace/presentation';
 import { useChatContext, useLiveAnnouncer } from '~/Providers';
 import { SaveAsPresetDialog } from '~/components/Endpoints';
@@ -23,6 +25,7 @@ import { useSetIndexOptions, useLocalize } from '~/hooks';
 import { groupParameters, hasControl } from './groups';
 import { componentMapping } from './components';
 import Sections, { Section } from './Sections';
+import { isEphemeralAgent } from '~/common';
 import { logger, cn } from '~/utils';
 
 export default function Parameters() {
@@ -40,6 +43,7 @@ export default function Parameters() {
 
   const { data: endpointsConfig = {} } = useGetEndpointsQuery();
   const provider = conversation?.endpoint ?? '';
+  const isOrdinaryChat = isEphemeralAgent(conversation?.agent_id);
   const model = conversation?.model ?? '';
   const webSearch = conversation?.web_search;
   const { modelReasoning } = useModelReasoning(endpointsConfig, provider, model);
@@ -183,9 +187,14 @@ export default function Parameters() {
               ? { ...setting, options: bedrockRegions }
               : setting,
           )
-          .filter((setting) => componentMapping[setting.component] != null && hasControl(setting)),
+          .filter(
+            (setting) =>
+              componentMapping[setting.component] != null &&
+              hasControl(setting) &&
+              !(isOrdinaryChat && setting.key === 'promptPrefix'),
+          ),
       ),
-    [visibleParameters, bedrockRegions],
+    [visibleParameters, bedrockRegions, isOrdinaryChat],
   );
 
   const openDialog = useCallback(() => {
@@ -213,6 +222,18 @@ export default function Parameters() {
           : 'h-auto max-w-full px-3 pt-1 pb-3'
       }
     >
+      {isOrdinaryChat && (
+        <>
+          <Instructions
+            instructions={conversation?.chatInstructions}
+            legacyText={conversation?.promptPrefix}
+            onChange={(chatInstructions) =>
+              setConversation((current) => current && { ...current, chatInstructions })
+            }
+          />
+          <Preferences />
+        </>
+      )}
       {workspace ? (
         <div className="grid items-start gap-x-8 gap-y-4 @[54rem]:grid-cols-2 @[82rem]:grid-cols-3 @[110rem]:grid-cols-4">
           {sections.map((section) => (

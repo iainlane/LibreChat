@@ -80,6 +80,7 @@ export function selectionUnavailableReason(selection: {
  *  store's `getPrompt` and lists revisions through its `getPrompts`. */
 export function createNativePromptAdapter(
   store: Pick<PromptStore, 'getPrompt' | 'getPrompts'>,
+  source: 'native' | 'config' = 'native',
 ): PromptSourceAdapter<NativePromptSelection> {
   return {
     resolvePrompt: async ({ group, selection, loadedRevision }) => {
@@ -98,7 +99,7 @@ export function createNativePromptAdapter(
       return {
         ok: true,
         value: {
-          source: 'native',
+          source,
           ...resolved,
           ...(group.marketplace && { marketplace: true as const }),
         },
@@ -112,10 +113,10 @@ export function createNativePromptAdapter(
       return {
         ok: true,
         value: {
-          source: 'native',
+          source,
           groupId: group._id,
           revisions: revisions.map((revision, index) => ({
-            source: 'native',
+            source,
             promptId: revision._id,
             version: total - index,
             isProduction: revision._id === group.productionId,

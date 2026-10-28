@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import type { ChatInstructions } from 'librechat-data-provider';
 import { createPresetMethods } from './preset';
 import { createModels } from '~/models';
 
@@ -136,5 +137,49 @@ describe('savePreset field clearing', () => {
     expect(Object.prototype.hasOwnProperty.call(stored, 'promptPrefix')).toBe(false);
     expect(Object.prototype.hasOwnProperty.call(stored, 'defaultPreset')).toBe(false);
     expect(Object.prototype.hasOwnProperty.call(stored, 'order')).toBe(false);
+  });
+});
+
+describe('preset chat instructions', () => {
+  const selections: ChatInstructions[] = [
+    { mode: 'inherit' },
+    { mode: 'none' },
+    { mode: 'custom', text: '  Answer in Welsh.\n' },
+  ];
+
+  it.each(selections)('round trips $mode instructions through savePreset', async (selection) => {
+    await methods.savePreset(user, {
+      presetId: 'ordinary-chat',
+      endpoint: 'openAI',
+      chatInstructions: { mode: 'custom', text: 'Previous instructions' },
+    });
+    await methods.savePreset(user, {
+      presetId: 'ordinary-chat',
+      endpoint: 'openAI',
+      chatInstructions: selection,
+    });
+
+    const presets = await methods.getPresets(user);
+    if (!Array.isArray(presets)) {
+      throw new Error('Could not reload saved presets');
+    }
+
+    expect(
+      presets.map(({ presetId, chatInstructions }) => ({ presetId, chatInstructions })),
+    ).toStrictEqual([{ presetId: 'ordinary-chat', chatInstructions: selection }]);
+  });
+
+  it('keeps legacy presets without an instruction selection', async () => {
+    await methods.savePreset(user, {
+      presetId: 'legacy-chat',
+      endpoint: 'openAI',
+      promptPrefix: 'Legacy instructions',
+    });
+
+    expect(
+      await mongoose.models.Preset.findOne({ presetId: 'legacy-chat', user: user })
+        .select({ _id: 0, promptPrefix: 1, chatInstructions: 1 })
+        .lean(),
+    ).toStrictEqual({ promptPrefix: 'Legacy instructions' });
   });
 });

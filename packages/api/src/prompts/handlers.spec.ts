@@ -586,7 +586,10 @@ describe('createPromptHandlers resolvePrompt', () => {
     jest.restoreAllMocks();
   });
 
-  function resolveReq(version?: string, group?: { source: 'native' | 'langfuse' }): PromptRequest {
+  function resolveReq(
+    version?: string,
+    group?: { source: 'native' | 'config' | 'langfuse' },
+  ): PromptRequest {
     return mockReq({
       params: { groupId },
       query: version == null ? {} : { version },
@@ -594,30 +597,33 @@ describe('createPromptHandlers resolvePrompt', () => {
     });
   }
 
-  it('resolves production when no version is given, for a preloaded native group', async () => {
-    const resolvePrompt = jest.fn().mockResolvedValue({
-      ok: true,
-      value: { source: 'native', groupId, promptId, prompt: 'Hi', type: 'text' },
-    });
-    const readPromptGroup = jest.fn();
-    const handlers = createPromptHandlers(
-      makeDeps({ service: makeService({ resolvePrompt, readPromptGroup }) }),
-    );
-    const res = mockRes();
+  it.each(['native', 'config'] as const)(
+    'resolves production when no version is given, for a preloaded %s group',
+    async (source) => {
+      const resolvePrompt = jest.fn().mockResolvedValue({
+        ok: true,
+        value: { source, groupId, promptId, prompt: 'Hi', type: 'text' },
+      });
+      const readPromptGroup = jest.fn();
+      const handlers = createPromptHandlers(
+        makeDeps({ service: makeService({ resolvePrompt, readPromptGroup }) }),
+      );
+      const res = mockRes();
 
-    await handlers.resolvePrompt(resolveReq(undefined, { source: 'native' }), res);
+      await handlers.resolvePrompt(resolveReq(undefined, { source }), res);
 
-    expect(readPromptGroup).not.toHaveBeenCalled();
-    expect(resolvePrompt).toHaveBeenCalledWith({
-      groupId,
-      source: 'native',
-      selection: { type: 'production' },
-      loadedGroup: { _id: groupId, source: 'native' },
-      filters: undefined,
-    });
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toEqual({ source: 'native', groupId, promptId, prompt: 'Hi', type: 'text' });
-  });
+      expect(readPromptGroup).not.toHaveBeenCalled();
+      expect(resolvePrompt).toHaveBeenCalledWith({
+        groupId,
+        source,
+        selection: { type: 'production' },
+        loadedGroup: { _id: groupId, source },
+        filters: undefined,
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toEqual({ source, groupId, promptId, prompt: 'Hi', type: 'text' });
+    },
+  );
 
   it('resolves production when no version is given, for a preloaded Langfuse group', async () => {
     const resolvePrompt = jest.fn().mockResolvedValue({

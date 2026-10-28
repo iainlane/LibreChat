@@ -4,14 +4,7 @@ import { useAtom, useAtomValue } from 'jotai';
 import { FormProvider } from 'react-hook-form';
 import { PanelRightClose, PanelRightOpen } from 'lucide';
 import { Permissions, PermissionTypes } from 'librechat-data-provider';
-import {
-  Alert,
-  Button,
-  Skeleton,
-  MorphIcon,
-  TooltipAnchor,
-  useMediaQuery,
-} from '@librechat/client';
+import { Button, Skeleton, MorphIcon, TooltipAnchor, useMediaQuery } from '@librechat/client';
 import type { TPromptGroup } from 'librechat-data-provider';
 import {
   WorkspaceActions,
@@ -22,7 +15,9 @@ import {
 import usePromptGroupPermissions from '~/hooks/Prompts/usePromptGroupPermissions';
 import PromptResolvedBody from '~/components/Prompts/display/PromptResolvedBody';
 import LangfusePromptMeta from '~/components/Prompts/display/LangfusePromptMeta';
+import ExternalNotice from '~/components/Prompts/display/ExternalNotice';
 import { SaveButton, SaveBar } from '~/components/Workspace/Page/Save';
+import DefaultActions from '~/components/Prompts/defaults/Actions';
 import { Section } from '~/components/Workspace/Page/Section';
 import OpenSidebar from '~/components/Chat/Menus/OpenSidebar';
 import useDrawerViewport from '~/hooks/Nav/useDrawerViewport';
@@ -291,11 +286,7 @@ function PromptForm({
       {failed && <Failed formId={formId} onDismiss={f.dismissFailed} />}
       {permissions.isExternal && (
         <div data-page-banner="">
-          <Alert variant="warning">
-            <p role="note" className="text-sm">
-              {localize('com_ui_prompt_langfuse_read_only', { 0: group.sourcePromptName ?? '' })}
-            </p>
-          </Alert>
+          <ExternalNotice group={group} />
         </div>
       )}
       <div data-page-panes="">
@@ -343,6 +334,15 @@ function PromptForm({
                     />
                   )}
                   {!resolving && !loadingText && !versionsFailed && <Body readOnly={readOnly} />}
+                </div>
+                <div className="mt-4">
+                  <DefaultActions
+                    key={`${group._id}-${selected?._id ?? ''}`}
+                    group={group}
+                    promptText={readOnly ? content.text : (selected?.prompt ?? '')}
+                    promptId={readOnly ? undefined : selected?._id}
+                    disabled={dirty || resolving || loadingText || selected?.type === 'chat'}
+                  />
                 </div>
               </Section>
               {content.resolved?.source === 'langfuse' && (

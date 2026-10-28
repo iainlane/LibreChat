@@ -263,7 +263,7 @@ export function createPromptHandlers(deps: PromptHandlersDeps): PromptHandlers {
         if (version == null) {
           return source === 'langfuse'
             ? { source: 'langfuse', selection: { type: 'production' } }
-            : { source: 'native', selection: { type: 'production' } };
+            : { source, selection: { type: 'production' } };
         }
         return source === 'langfuse'
           ? { source: 'langfuse', selection: { type: 'exact', version } }

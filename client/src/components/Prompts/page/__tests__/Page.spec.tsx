@@ -10,6 +10,7 @@ const mockAddPrompt = jest.fn();
 const mockMakeProduction = jest.fn();
 let mockGroup: TPromptGroup | undefined;
 let mockCanEdit = true;
+let mockExternal = false;
 let mockAlwaysMakeProd = false;
 let mockPrompts: TPrompt[] = [];
 
@@ -51,7 +52,7 @@ jest.mock('~/hooks/Prompts/usePromptGroupPermissions', () => ({
   __esModule: true,
   default: () => ({
     isLoading: false,
-    isExternal: false,
+    isExternal: mockExternal,
     canView: true,
     canEdit: mockCanEdit,
     canDelete: mockCanEdit,
@@ -76,6 +77,18 @@ jest.mock('~/data-provider', () => ({
     isLoading: false,
     options,
   }),
+}));
+jest.mock('~/components/Prompts/defaults/Actions', () => ({
+  __esModule: true,
+  default: (props: { promptText: string; promptId?: string; disabled?: boolean }) => (
+    <div data-testid="default-actions">
+      {JSON.stringify({
+        promptText: props.promptText,
+        promptId: props.promptId,
+        disabled: props.disabled,
+      })}
+    </div>
+  ),
 }));
 jest.mock('../Settings', () => ({
   __esModule: true,
@@ -114,6 +127,7 @@ describe('PromptPage', () => {
     mockMakeProduction.mockReset().mockResolvedValue({});
     mockGroup = group;
     mockCanEdit = true;
+    mockExternal = false;
     mockAlwaysMakeProd = false;
     mockPrompts = [
       version('p2', 'Summarize {{topic}}', '2026-11-02T00:00:00.000Z'),
@@ -278,6 +292,30 @@ describe('PromptPage', () => {
     expect(screen.queryByRole('button', { name: 'com_ui_save' })).not.toBeInTheDocument();
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('com_agents_editor_view_only');
+  });
+
+  it('offers the open version as a chat default until it has unsaved edits', async () => {
+    mount();
+    const read = () => JSON.parse(screen.getByTestId('default-actions').textContent ?? '');
+    expect(read()).toEqual({
+      promptText: 'Summarize {{topic}}',
+      promptId: 'p2',
+      disabled: false,
+    });
+    await userEvent.type(screen.getByLabelText(/com_ui_name/), '!');
+    expect(read()).toMatchObject({ disabled: true });
+  });
+
+  it('shows a managed prompt read only, with its own notice and its production text', () => {
+    mockExternal = true;
+    mockGroup = { ...group, source: 'config' };
+    mount();
+    expect(screen.getByRole('note')).toHaveTextContent('com_ui_prompt_config_read_only');
+    expect(screen.queryByRole('button', { name: 'com_ui_save' })).not.toBeInTheDocument();
+    expect(JSON.parse(screen.getByTestId('default-actions').textContent ?? '')).toEqual({
+      promptText: 'Summarize {{topic}}',
+      disabled: false,
+    });
   });
 
   it('shows a card with a way back when the prompt cannot be loaded', async () => {

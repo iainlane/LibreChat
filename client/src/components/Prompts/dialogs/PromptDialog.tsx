@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { FormProvider } from 'react-hook-form';
 import { Permissions, PermissionTypes } from 'librechat-data-provider';
-import { Alert, Button, Radio, Skeleton, Spinner, TrashIcon } from '@librechat/client';
+import { Button, Radio, Skeleton, Spinner, TrashIcon } from '@librechat/client';
 import type { TPromptGroup } from 'librechat-data-provider';
 import EditorDialog, { EditorOpener, useEditorFocus } from '~/components/Workspace/Editor/Dialog';
 import usePromptGroupPermissions from '~/hooks/Prompts/usePromptGroupPermissions';
@@ -9,6 +9,8 @@ import PromptResolvedBody from '~/components/Prompts/display/PromptResolvedBody'
 import LangfusePromptMeta from '~/components/Prompts/display/LangfusePromptMeta';
 import useCreatePromptForm from '~/components/Prompts/forms/useCreatePromptForm';
 import usePromptForm, { PROMPT_FORM_ID } from '~/components/Prompts/page/form';
+import ExternalNotice from '~/components/Prompts/display/ExternalNotice';
+import DefaultActions from '~/components/Prompts/defaults/Actions';
 import Variables from '~/components/Prompts/page/Variables';
 import { usePromptsHost } from '~/components/Prompts/host';
 import Settings from '~/components/Prompts/page/Settings';
@@ -222,15 +224,7 @@ function PromptEditForm({
                 onDismiss={f.dismissFailed}
               />
             )}
-            {permissions.isExternal && (
-              <Alert variant="warning">
-                <p role="note" className="text-sm">
-                  {localize('com_ui_prompt_langfuse_read_only', {
-                    0: group.sourcePromptName ?? '',
-                  })}
-                </p>
-              </Alert>
-            )}
+            {permissions.isExternal && <ExternalNotice group={group} />}
             {showHistory && (
               <div className="flex flex-col gap-2">
                 <span id={viewLabelId} className="sr-only">
@@ -274,6 +268,18 @@ function PromptEditForm({
                 {!resolving && !f.loadingText && !f.versionsFailed && (
                   <Body readOnly={readOnly} portal={false} minRows={10} />
                 )}
+                <DefaultActions
+                  key={`${group._id}-${f.selected?._id ?? ''}`}
+                  group={group}
+                  promptText={readOnly ? content.text : (f.selected?.prompt ?? '')}
+                  promptId={readOnly ? undefined : f.selected?._id}
+                  disabled={
+                    (f.isDirty && !readOnly) ||
+                    resolving ||
+                    f.loadingText ||
+                    f.selected?.type === 'chat'
+                  }
+                />
                 {content.resolved?.source === 'langfuse' && (
                   <LangfusePromptMeta resolved={content.resolved} />
                 )}

@@ -16,9 +16,17 @@ import {
   resolveSpecUserToggles,
   resolveSpecSkillsEnabled,
 } from 'librechat-data-provider';
-import type { Agent, TModelSpec, TConversation, TEphemeralAgent } from 'librechat-data-provider';
+import type {
+  Agent,
+  TModelSpec,
+  TConversation,
+  TEphemeralAgent,
+  ChatInstructions,
+  ChatPromptDefault,
+} from 'librechat-data-provider';
 import type { AppConfig } from '@librechat/data-schemas';
 import type { MCPClientCapabilityProfile } from '~/mcp/capabilities';
+import type { ChatPromptService } from '~/prompts/defaults';
 import type { ModelSpecParsedBody } from '~/modelSpecs';
 import type { ParsedServerConfig } from '~/mcp/types';
 import {
@@ -78,6 +86,7 @@ function applyModelSpecSubagents(
 }
 
 export interface LoadAddedAgentDeps {
+  resolveChatInstructions?: ChatPromptService['resolveInstructions'];
   /** Resolves the agent without its `versions` history; `version` carries the count. */
   getAgent: (searchParameter: {
     id: string;
@@ -99,7 +108,11 @@ export interface LoadAddedAgentDeps {
 
 interface LoadAddedAgentParams {
   req: {
-    user?: { id?: string; role?: string };
+    user?: {
+      id?: string;
+      role?: string;
+      personalization?: { defaultChatPrompt?: ChatPromptDefault };
+    };
     config?: Record<string, unknown>;
     body?: { ephemeralAgent?: TEphemeralAgent; spec?: string | null };
   };
@@ -295,10 +308,19 @@ export async function loadAddedAgent(
     chatProjectId: _chatProjectId,
     model: _model,
     promptPrefix,
+    chatInstructions,
     ...model_parameters
   } = parsedBody;
   const agentModel = getAddedModel(model, specResult);
-  const instructions = typeof promptPrefix === 'string' ? promptPrefix : '';
+  const legacyInstructions = typeof promptPrefix === 'string' ? promptPrefix : '';
+  const instructions = deps.resolveChatInstructions
+    ? await deps.resolveChatInstructions({
+        user: { ...req.user, id: req.user?.id ?? '' },
+        config: appConfig,
+        chatInstructions: chatInstructions as ChatInstructions | undefined,
+        legacyInstructions,
+      })
+    : legacyInstructions;
 
   const capabilityProfile = resolveMCPClientCapabilityProfile(
     resolveMCPAppsPolicy(appConfig?.mcpSettings?.apps),

@@ -47,6 +47,10 @@ jest.mock('~/server/services/ToolService', () => ({
     ['AGENT_EXPECTED_MCP_TOOLS_UNAVAILABLE', 'resource_recovery_required'].includes(error?.code),
 }));
 
+jest.mock('~/server/services/Prompts', () => ({
+  chatPromptService: { resolveInstructions: jest.fn() },
+}));
+
 jest.mock('./skillDeps', () => ({
   canAuthorSkillFiles: (...args) => mockCanAuthorSkillFiles(...args),
   getSkillDbMethods: () => mockGetSkillDbMethods(),

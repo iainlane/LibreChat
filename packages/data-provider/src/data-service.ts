@@ -114,6 +114,7 @@ import type {
   DeadLetterPage,
 } from './types/dead';
 import type { CodeSetupAttempt, CodeSetupApprovalRequest } from './codeSetup';
+import type { ChatPromptDefault, ChatPromptPreferences } from './prompts';
 import type { PlaygroundChange, PlaygroundState } from './playground';
 import type { RunGrantView, ConfirmRunGrant } from './types/runGrant';
 import type { HandoffDraft, HandoffProposal } from './handoff';
@@ -1992,6 +1993,16 @@ export function connectPullRequestAccount(): Promise<t.TPullRequestConnectStart>
 
 export function disconnectPullRequestAccount(): Promise<void> {
   return request.delete(endpoints.pullRequestDisconnect());
+}
+
+export function getChatPromptPreferences(): Promise<ChatPromptPreferences> {
+  return request.get(endpoints.chatPromptPreferences());
+}
+
+export function updateChatPromptPreferences(
+  selection: ChatPromptDefault,
+): Promise<ChatPromptPreferences> {
+  return request.put(endpoints.chatPromptPreferences(), selection);
 }
 
 export function getPrompt(id: string): Promise<{ prompt: t.TPrompt }> {

@@ -65,7 +65,7 @@ export interface PromptGroupRecord {
 
 /** A source-tagged selection; a mismatched `source` is rejected as `unsupported_source`. */
 export type PromptReference =
-  | { readonly source: 'native'; readonly selection: NativePromptSelection }
+  | { readonly source: 'native' | 'config'; readonly selection: NativePromptSelection }
   | { readonly source: 'langfuse'; readonly selection: LangfusePromptSelection };
 
 export interface NativeResolvedPrompt {
@@ -92,7 +92,11 @@ export interface LangfuseResolvedPrompt {
   readonly sourceUrl?: string;
 }
 
-export type ResolvedPrompt = NativeResolvedPrompt | LangfuseResolvedPrompt;
+export type ConfigResolvedPrompt = Omit<NativeResolvedPrompt, 'source'> & {
+  readonly source: 'config';
+};
+
+export type ResolvedPrompt = NativeResolvedPrompt | LangfuseResolvedPrompt | ConfigResolvedPrompt;
 
 /** The raw creation body plus the server-supplied creator. */
 export type CreatePromptGroupInput = Omit<TCreatePromptRecord, 'authorName'> & {
@@ -219,6 +223,13 @@ export interface PromptSourceAdapter<TSelection> {
   }): Promise<PromptServiceResult<TPromptRevisionChoicesResponse>>;
 }
 
+export interface ConfigPromptCatalogView {
+  projectGroup(group: PromptGroupRecord): PromptGroupRecord | null;
+  matchingGroupIds(filter: { name?: string; category?: string }): readonly string[];
+}
+
+export type ConfigPromptCatalogReader = () => Promise<ConfigPromptCatalogView>;
+
 /**
  * All local group and native-revision operations: the group-keyed storage methods and the
  * revision-keyed native methods. Three mutations, `savePrompt`, `makePromptProduction` and
@@ -231,7 +242,9 @@ export interface PromptSourceAdapter<TSelection> {
 export interface PromptStore {
   getPromptGroup(groupId: string): Promise<PromptGroupRecord | null>;
   getListPromptGroupsByAccess(
-    input: Pick<PromptListInput, 'accessibleIds' | 'name' | 'category' | 'limit' | 'after'>,
+    input: Pick<PromptListInput, 'accessibleIds' | 'name' | 'category' | 'limit' | 'after'> & {
+      readonly activeConfigGroupIds?: readonly string[];
+    },
   ): Promise<PromptListResult>;
   updatePromptGroup(groupId: string, updates: Record<string, unknown>): Promise<PromptGroupRecord>;
   incrementPromptGroupUsage(groupId: string): Promise<{ readonly numberOfGenerations: number }>;
@@ -277,6 +290,7 @@ export interface PromptDatabase {
   }): Promise<{ prompt: string; promptGroup?: { message: string; id: StoredId } }>;
   getListPromptGroupsByAccess(input: {
     accessibleIds: string[];
+    activeConfigGroupIds?: readonly string[];
     name?: string;
     category?: string;
     limit: number | string | null;
@@ -309,8 +323,10 @@ export interface PromptServiceAdapters {
   /** The content source per `PromptGroupSource`, resolving a selection only. */
   readonly sources: {
     readonly native: PromptSourceAdapter<NativePromptSelection>;
+    readonly config?: PromptSourceAdapter<NativePromptSelection>;
     readonly langfuse: PromptSourceAdapter<LangfusePromptSelection>;
   };
+  readonly readConfigCatalog?: ConfigPromptCatalogReader;
   readonly grantCreatorOwnership: (input: {
     readonly userId: string;
     readonly groupId: string;

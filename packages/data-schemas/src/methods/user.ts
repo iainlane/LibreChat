@@ -1,6 +1,7 @@
 import mongoose, { QueryFilter } from 'mongoose';
 import { AUTH_USER_DOC_MAX_AGE_MS } from 'librechat-data-provider';
 import type {
+  ChatPromptDefault,
   ChannelStorageConfig,
   BalanceRefillMode,
   RefillIntervalUnit,
@@ -231,6 +232,7 @@ export function createUserMethods(
     action: 'install' | 'uninstall',
   ) => Promise<IUser | null>;
   toggleUserMemories: (userId: string, memoriesEnabled: boolean) => Promise<IUser | null>;
+  updateUserChatPrompt: (userId: string, selection: ChatPromptDefault) => Promise<IUser | null>;
   updateUserStatefulCodeEnvironment: (
     userId: string,
     environment: StatefulCodeEnvironment,
@@ -1073,6 +1075,21 @@ export function createUserMethods(
     return updated;
   }
 
+  async function updateUserChatPrompt(
+    userId: string,
+    selection: ChatPromptDefault,
+  ): Promise<IUser | null> {
+    const updated = await mongoose.models.User.findByIdAndUpdate(
+      userId,
+      { $set: { 'personalization.defaultChatPrompt': selection } },
+      { returnDocument: 'after', runValidators: true },
+    ).lean<IUser>();
+    if (updated) {
+      await invalidateAuthUserDocCache(userId);
+    }
+    return updated;
+  }
+
   async function updateUserStatefulCodeEnvironment(
     userId: string,
     environment: StatefulCodeEnvironment,
@@ -1308,6 +1325,7 @@ export function createUserMethods(
     deleteUserById,
     updateUserPlugins,
     toggleUserMemories,
+    updateUserChatPrompt,
     updateUserStatefulCodeEnvironment,
   };
 }

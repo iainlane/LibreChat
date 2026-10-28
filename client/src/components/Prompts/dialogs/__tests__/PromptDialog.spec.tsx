@@ -68,6 +68,10 @@ jest.mock('~/hooks/Prompts/usePromptGroupPermissions', () => ({
     canDelete: mockCanEdit,
   }),
 }));
+jest.mock('~/components/Prompts/defaults/Actions', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('~/data-provider', () => ({
   useCreatePrompt: (options?: {
     onSuccess?: (response: unknown) => void;

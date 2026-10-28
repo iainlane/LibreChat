@@ -269,9 +269,11 @@ export default function InstructionsPromptFields() {
           savedInstructionsPrompt != null && 'groupId' in savedInstructionsPrompt
             ? savedInstructionsPrompt.groupId
             : undefined;
-        const visibleGroups = langfuseEnabled
-          ? groups
-          : groups.filter((group) => group.source !== 'langfuse' || group._id === savedGroupId);
+        const visibleGroups = groups.filter(
+          ({ _id, source }) =>
+            source === 'native' ||
+            (source === 'langfuse' && (langfuseEnabled || _id === savedGroupId)),
+        );
         // A restricted stub has no `groupId`, so the display value comes from this label.
         const groupDisplayValue = isRestrictedInstructionsPrompt(field.value)
           ? localize('com_agents_instructions_prompt_restricted_title')
