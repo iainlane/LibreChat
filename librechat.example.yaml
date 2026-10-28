@@ -573,6 +573,11 @@ interface:
   #   requestsPerMinute: 30
   #   # Budget for each request to Langfuse, in milliseconds (1000-300000).
   #   requestTimeoutMs: 10000
+  # Tools switched on in each new chat that does not use a model spec.
+  # A user's stored choice for a tool in a new chat takes precedence.
+  # Valid tool keys: execute_code, web_search, file_search, skills, memory.
+  # defaultEnabledTools:
+  #   - 'execute_code'
   # Tools pinned to the prompt bar by default for all users.
   # Only seeds the initial state — once a user pins/unpins a tool, their choice is kept.
   # Valid tool keys: artifacts, execute_code, web_search, file_search, skills.
