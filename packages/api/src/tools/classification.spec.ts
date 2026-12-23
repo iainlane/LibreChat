@@ -320,6 +320,48 @@ describe('classification.ts', () => {
       expect(result.toolRegistry?.get('tool2')?.defer_loading).toBe(false);
     });
 
+    it.each([
+      ['without options', undefined, true],
+      ['with options that omit defer_loading', { tool1: { describe_intent: true } }, true],
+      ['with an explicit opt-out', { tool1: { defer_loading: false } }, false],
+      ['with a wildcard opt-out', { '*': { defer_loading: false } }, false],
+    ])(
+      'should apply the MCP deferral default to a tool %s',
+      async (_label, agentToolOptions, deferred) => {
+        const result = await buildToolClassification({
+          loadedTools: [createMCPTool('tool1')],
+          userId: 'user1',
+          agentId: 'agent1',
+          agentToolOptions,
+          deferredToolsEnabled: true,
+          deferMCPToolsByDefault: true,
+        });
+
+        expect({
+          hasDeferredTools: result.hasDeferredTools,
+          deferLoading: result.toolRegistry?.get('tool1')?.defer_loading === true,
+          additionalTools: result.additionalTools.map((tool) => tool.name),
+        }).toEqual({
+          hasDeferredTools: deferred,
+          deferLoading: deferred,
+          additionalTools: deferred ? ['tool_search'] : [],
+        });
+      },
+    );
+
+    it('should not defer by default when deferredToolsEnabled is false', async () => {
+      const result = await buildToolClassification({
+        loadedTools: [createMCPTool('tool1')],
+        userId: 'user1',
+        agentId: 'agent1',
+        deferredToolsEnabled: false,
+        deferMCPToolsByDefault: true,
+      });
+
+      expect(result.hasDeferredTools).toBe(false);
+      expect(result.toolRegistry?.get('tool1')?.defer_loading).toBe(false);
+    });
+
     it('should create tool search when deferredToolsEnabled is true and has deferred tools', async () => {
       const loadedTools: GenericTool[] = [createMCPTool('tool1')];
 

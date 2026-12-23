@@ -6752,6 +6752,11 @@ export const configSchema = z.object({
     .object({
       allowedDomains: z.array(z.string()).optional(),
       allowedAddresses: allowedAddressesSchema,
+      /**
+       * Whether agents find MCP tools through tool search unless their own options or a model
+       * spec's `deferLoading` say otherwise. Requires the `deferred_tools` agent capability.
+       */
+      deferLoading: z.boolean().optional(),
       /** How long a failed OAuth reconnection is remembered before its attempt count resets.
        * Defaults to 24 hours. */
       oauthFailureRetentionMs: z

@@ -34,6 +34,7 @@ import type { CodeEnvironmentConfig, CodeExecutionContext } from '~/agents/execu
 import type { CodeCapabilityConfigLoader } from '~/code/capabilities';
 import { supportsProgrammaticCodeExecution } from '~/code/capabilities';
 import { createContextProgrammaticBashTool } from '~/code/command';
+import { resolveToolOption } from '~/agents/selection';
 import { sanitizeGeminiSchema } from '~/mcp/zod';
 import { capturePersistedToolOptions } from '~/agents/options';
 
@@ -322,6 +323,8 @@ export interface BuildToolClassificationParams {
   gitIdentity?: AgentGitIdentity | null;
   /** Whether the deferred_tools capability is enabled (from agent config) */
   deferredToolsEnabled?: boolean;
+  /** Defers MCP tools whose loading the agent's options leave open (`mcpSettings.deferLoading`) */
+  deferMCPToolsByDefault?: boolean;
   /** Whether the programmatic_tools capability is enabled (from agent config) */
   programmaticToolsEnabled?: boolean;
   /** Whether code execution is enabled and requested by this agent */
@@ -420,6 +423,7 @@ export async function buildToolClassification(
     agentToolOptions,
     definitionsOnly = false,
     deferredToolsEnabled = true,
+    deferMCPToolsByDefault = false,
     programmaticToolsEnabled = false,
     codeExecutionEnabled = false,
     authHeaders,
@@ -445,6 +449,13 @@ export async function buildToolClassification(
   const mcpToolAliases = collectMCPToolAliases(mcpToolDefs);
   aliasMCPToolOptions(mcpToolAliases, agentToolOptions);
   const toolRegistry: LCToolRegistry = buildToolRegistry(mcpToolDefs, agentToolOptions);
+  if (deferMCPToolsByDefault) {
+    for (const [name, toolDef] of toolRegistry) {
+      if (resolveToolOption(name, 'defer_loading', agentToolOptions) == null) {
+        toolDef.defer_loading = true;
+      }
+    }
+  }
 
   /** Clean up temporary mcpJsonSchema property from tools now that registry is populated */
   cleanupMCPToolSchemas(mcpTools);

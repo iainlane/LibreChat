@@ -53,6 +53,8 @@ export interface LoadToolDefinitionsParams {
   toolOptions?: AgentToolOptions;
   /** Whether deferred tools feature is enabled */
   deferredToolsEnabled?: boolean;
+  /** Defers MCP tools whose loading `toolOptions` leaves open (`mcpSettings.deferLoading`) */
+  deferMCPToolsByDefault?: boolean;
   /** Whether programmatic tool calling is enabled */
   programmaticToolsEnabled?: boolean;
   /** Whether code execution is enabled and requested by this agent */
@@ -238,6 +240,7 @@ export async function loadToolDefinitions(
     tools,
     toolOptions = {},
     deferredToolsEnabled = false,
+    deferMCPToolsByDefault = false,
     programmaticToolsEnabled = false,
     codeExecutionEnabled = false,
     codeExecutionContext,
@@ -579,6 +582,7 @@ export async function loadToolDefinitions(
     provider,
     loadedTools,
     deferredToolsEnabled,
+    deferMCPToolsByDefault,
     programmaticToolsEnabled,
     codeExecutionEnabled,
     codeExecutionContext,
