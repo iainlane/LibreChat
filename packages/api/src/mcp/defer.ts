@@ -67,6 +67,27 @@ function withAliasedOptions(
   return { ...toolOptions, [tool]: toolOptions[aliasName] };
 }
 
+/** The server's tools in an agent's selection, without its pins. */
+function selectedServerTools(
+  tools: readonly string[],
+  serverName: string,
+  knownServerNames?: readonly string[],
+): { tool: string; toolPart: string }[] {
+  /** Tool keys carry the normalized server name; the loader may ask with the raw one. */
+  const keyServerName = normalizeServerName(serverName);
+  const selected: { tool: string; toolPart: string }[] = [];
+  for (const tool of tools) {
+    if (tool.startsWith(serverPinPrefix)) {
+      continue;
+    }
+    const [toolPart, toolServerName] = splitMCPToolKey(tool, knownServerNames);
+    if (toolServerName === serverName || toolServerName === keyServerName) {
+      selected.push({ tool, toolPart });
+    }
+  }
+  return selected;
+}
+
 /**
  * Whether a turn may skip the up-front sign-in for a server and leave it to the server's
  * first tool call. That holds only when the server opts in with `oauthPrompt: on_use`, every
@@ -97,17 +118,9 @@ export function shouldDeferMCPOAuthSignIn({
   if (!deferredToolsEnabled || !canDeferOAuthSignIn(serverConfig)) {
     return false;
   }
-  /** Tool keys carry the normalized server name; the loader may ask with the raw one. */
   const keyServerName = normalizeServerName(serverName);
-  let selected = 0;
-  for (const tool of tools) {
-    if (tool.startsWith(serverPinPrefix)) {
-      continue;
-    }
-    const [toolPart, toolServerName] = splitMCPToolKey(tool, knownServerNames);
-    if (toolServerName !== serverName && toolServerName !== keyServerName) {
-      continue;
-    }
+  const selected = selectedServerTools(tools, serverName, knownServerNames);
+  for (const { tool, toolPart } of selected) {
     if (isMCPAllPlaceholder(tool)) {
       return false;
     }
@@ -126,15 +139,61 @@ export function shouldDeferMCPOAuthSignIn({
     ) {
       return false;
     }
-    selected++;
   }
-  return selected > 0;
+  return selected.length > 0;
+}
+
+/**
+ * Whether a server's known tools can be offered while its sign-in is pending, for an agent whose
+ * first call to one of them can pause for the user. The catalog has to include every tool that
+ * the agent selected by name, and a tool that may run in the background cannot pause.
+ */
+function canOfferBeforeSignIn({
+  serverName,
+  tools,
+  toolOptions,
+  backgroundToolsEnabled = false,
+  knownServerNames,
+  catalog,
+}: {
+  serverName: string;
+  tools: readonly string[];
+  toolOptions?: AgentToolOptions;
+  backgroundToolsEnabled?: boolean;
+  knownServerNames?: readonly string[];
+  catalog: LCAvailableTools;
+}): boolean {
+  const keyServerName = normalizeServerName(serverName);
+  const offered = new Set<string>();
+  for (const { tool, toolPart } of selectedServerTools(tools, serverName, knownServerNames)) {
+    if (isMCPAllPlaceholder(tool)) {
+      Object.keys(catalog).forEach((name) => offered.add(name));
+      continue;
+    }
+    const catalogKey = catalogKeyFor(catalog, tool, toolPart, keyServerName);
+    if (!catalogKey) {
+      return false;
+    }
+    offered.add(tool);
+    offered.add(catalogKey);
+  }
+  if (offered.size === 0) {
+    return false;
+  }
+  if (!backgroundToolsEnabled) {
+    return true;
+  }
+  return ![...offered].some((tool) => {
+    const aliasName = catalog[tool] && optionsAliasFor(catalog, tool, tool, keyServerName);
+    const options = withAliasedOptions(tool, aliasName, toolOptions);
+    return resolveToolOption(tool, 'run_in_background', options)?.value === true;
+  });
 }
 
 export interface MCPOAuthDeferral {
   /**
    * For a caller that already holds the user's own catalog: queues the turn-start sign-in
-   * through `prompt` unless the server defers it and that catalog holds every selected tool.
+   * through `prompt` unless that catalog can be offered while the sign-in waits for a call.
    */
   promptUnlessDeferred: (
     serverName: string,
@@ -206,6 +265,23 @@ export function createMCPOAuthDeferral({
       knownServerNames,
       catalog,
     });
+  /** Whether tools the user's own connection or discovery found can be offered unprompted. */
+  const canOfferKnownTools = (
+    serverName: string,
+    serverConfig: ParsedServerConfig,
+    catalog: LCAvailableTools,
+  ): boolean =>
+    qualifies(serverName, serverConfig, catalog) ||
+    (canSignInOnCall &&
+      serverConfig.oauthPrompt === 'on_use' &&
+      canOfferBeforeSignIn({
+        serverName,
+        tools,
+        toolOptions,
+        backgroundToolsEnabled,
+        knownServerNames,
+        catalog,
+      }));
   /** Leaves the server's sign-in to its first tool call, withdrawing any turn-start prompt. */
   const withdrawPrompt = (serverName: string): void => {
     deferred.add(serverName);
@@ -244,7 +320,7 @@ export function createMCPOAuthDeferral({
   };
   return {
     promptUnlessDeferred: async (serverName, serverConfig, catalog, prompt) => {
-      if (qualifies(serverName, serverConfig, catalog)) {
+      if (canOfferKnownTools(serverName, serverConfig, catalog)) {
         deferred.add(serverName);
         return;
       }
@@ -259,7 +335,7 @@ export function createMCPOAuthDeferral({
         return deferSignIn(serverName, serverConfig);
       }
       /** Discovery without a token can still list the tools; the call will need the sign-in. */
-      return qualifies(serverName, serverConfig, availableTools)
+      return canOfferKnownTools(serverName, serverConfig, availableTools)
         ? offerCatalog(serverName, availableTools)
         : availableTools;
     },

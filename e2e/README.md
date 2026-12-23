@@ -2,6 +2,43 @@
 
 The mock e2e profile is the safest default for generated tests. It starts LibreChat with `e2e/config/librechat.e2e.yaml`, injects an in-process fake LLM (via `LIBRECHAT_TEST_RUN_HOOK`), creates an authenticated e2e user, and avoids real provider credentials.
 
+## MCP sign-in on first use
+
+`e2e/setup/mcp-oauth-on-use.mjs` checks a server with `oauthPrompt: on_use`
+against a running LibreChat instance. It provides the external MCP, OAuth and
+model endpoints on the loopback interface, so the check needs no browser and no
+model run hook.
+
+Start the fixture. It writes its endpoints to the ready file:
+
+```sh
+node e2e/setup/mcp-oauth-on-use.mjs serve --ready-file /tmp/mcp-oauth-ready.json
+```
+
+Start LibreChat with a fresh database and an administrator account:
+
+- Enable the `deferred_tools` agent capability.
+- Set `mcpServers.oauth-fixture` to the `mcpServer` object from the ready file,
+  and add `oauthPrompt: on_use` to it.
+- Set `ANTHROPIC_REVERSE_PROXY` to the ready file's `origin` and
+  `ANTHROPIC_MODELS` to its `model`, with any Anthropic API key.
+- Set `DOMAIN_SERVER` and `DOMAIN_CLIENT` to the instance's own origin, because
+  the OAuth callback returns there.
+
+Run the check with the account's password in `LIBRECHAT_TEST_PASSWORD` and the
+ready file's `origin` as the fixture URL:
+
+```sh
+npm run e2e:mcp-oauth -- \
+  --base-url http://127.0.0.1:3080 \
+  --fixture-url http://127.0.0.1:43117 \
+  --email startup@example.com
+```
+
+The check creates the Base configuration profile, which must not exist yet, to
+allow the fixture's loopback address. It deletes its agent afterwards. The
+profile and the conversations stay in the database.
+
 ## RUM privacy export regressions
 
 Run the real HyperDX/OpenTelemetry SDK export checks without a running LibreChat,

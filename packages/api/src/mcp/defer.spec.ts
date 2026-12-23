@@ -190,14 +190,19 @@ describe('createMCPOAuthDeferral', () => {
   };
   const ownCatalog = declaredCatalog;
 
-  const create = (canSignInOnCall = false) => {
+  const create = (
+    canSignInOnCall = false,
+    toolOptions: AgentToolOptions = deferredOptions,
+    tools = sheetsTools,
+  ) => {
     const pendingOAuthServers = new Set(['sheets']);
     const pendingOAuthStarts = new Map<string, unknown>([['sheets', { authURL: 'x' }]]);
     const rememberAvailableTools = jest.fn();
     const tracker = createMCPOAuthDeferral({
-      tools: sheetsTools,
-      toolOptions: deferredOptions,
+      tools,
+      toolOptions,
       deferredToolsEnabled: true,
+      backgroundToolsEnabled: true,
       knownServerNames: ['sheets'],
       pendingOAuthServers,
       pendingOAuthStarts,
@@ -319,6 +324,61 @@ describe('createMCPOAuthDeferral', () => {
     await tracker.promptUnlessDeferred('sheets', undeclared, ownCatalog, prompt);
     expect(prompt).toHaveBeenCalledTimes(1);
     expect(tracker.hasSignInDecision('sheets')).toBe(true);
+  });
+
+  describe('an on_use server whose tools are known, when the agent can ask for the sign-in', () => {
+    const undeclared = { ...onUseConfig, oauthToolCatalog: undefined };
+    const background = { [key('read', 'sheets')]: { run_in_background: true } };
+    const readOnly = { [key('read', 'sheets')]: ownCatalog[key('read', 'sheets')] };
+
+    it('offers a cached catalog without a turn-start prompt', async () => {
+      const { tracker } = create(true);
+      const prompt = jest.fn().mockResolvedValue(true);
+
+      await tracker.promptUnlessDeferred('sheets', undeclared, ownCatalog, prompt);
+
+      expect(prompt).not.toHaveBeenCalled();
+      expect(tracker.hasSignInDecision('sheets')).toBe(true);
+    });
+
+    it('offers the tools a reconnect found and withdraws the prompt', () => {
+      const { tracker, pendingOAuthServers, pendingOAuthStarts } = create(true);
+
+      expect(tracker.resolveReconnectTools('sheets', undeclared, ownCatalog)).toBe(ownCatalog);
+      expect({ servers: [...pendingOAuthServers], starts: [...pendingOAuthStarts] }).toEqual({
+        servers: [],
+        starts: [],
+      });
+    });
+
+    it.each([
+      ['a tool may run in the background', undeclared, ownCatalog, background],
+      ['the catalog misses a selected tool', undeclared, readOnly, undefined],
+      [
+        'the server prompts at turn start',
+        { ...undeclared, oauthPrompt: undefined },
+        ownCatalog,
+        undefined,
+      ],
+    ])('keeps the prompt when %s', async (_label, config, catalog, toolOptions) => {
+      const { tracker } = create(true, toolOptions);
+      const prompt = jest.fn().mockResolvedValue(true);
+
+      await tracker.promptUnlessDeferred('sheets', config, catalog, prompt);
+
+      expect(prompt).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers the catalog to an agent that selected the whole server', async () => {
+      const { tracker } = create(true, undefined, [
+        `${Constants.mcp_all}${Constants.mcp_delimiter}sheets`,
+      ]);
+      const prompt = jest.fn().mockResolvedValue(true);
+
+      await tracker.promptUnlessDeferred('sheets', undeclared, ownCatalog, prompt);
+
+      expect(prompt).not.toHaveBeenCalled();
+    });
   });
 
   it('records a server deferred with its own catalog', async () => {

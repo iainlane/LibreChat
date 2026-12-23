@@ -705,7 +705,9 @@ export function canUseAppConnection(config: UserScopedConnectionConfig): boolean
  * discovered when the connection is refused, and the caller only asks once a sign-in is pending.
  * The declared catalog is required even for a user who holds a cached one from an earlier
  * connection: one config then prompts every user at the same point, and a cache that may be stale
- * against the server never decides on its own whether sign-in waits.
+ * against the server never decides on its own whether sign-in waits. A run whose tool calls can
+ * pause for the user does not need this check, because `on_use` never prompts it at turn start
+ * when the server's tools are unknown either.
  */
 export function canDeferOAuthSignIn(config: ParsedServerConfig): boolean {
   return (
